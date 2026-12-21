@@ -1,0 +1,11 @@
+section,key,secondary,metric_1,metric_2,timestamp
+summary,total_requests,,22,,
+summary,unique_client_ips,,4,,
+web_url,"/login",,10,,
+web_url,"/item",,4,,
+web_url,"/search?q=a",,2,,
+web_url,"/index.html",,2,,
+web_url,"/tags?a=1,2",,1,,
+web_url,"/search?q=b",,1,,
+web_url,"/missing",,1,,
+web_url,"/",,1,,

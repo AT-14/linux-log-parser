@@ -1,0 +1,15 @@
+section,key,secondary,metric_1,metric_2,timestamp
+summary,total_failed_logins,,38,,
+ssh_failed_by_ip,"2001:db8::42",,5,,
+ssh_failed_by_ip,"198.51.100.7",,3,,
+ssh_failed_by_ip,"192.0.2.20",,5,,
+ssh_failed_by_ip,"203.0.113.5",,5,,
+ssh_failed_by_ip,"192.0.2.10",,10,,
+ssh_failed_by_ip,"192.0.2.30",,10,,
+suspicious_sequence,"192.0.2.40","ops",5,60,"Dec 18 14:01:00"
+suspicious_sequence,"2001:db8::42","deploy_bot",5,60,"Dec 18 11:01:00"
+suspicious_sequence,"192.0.2.30","late",5,40,"Dec 18 13:10:40"
+suspicious_sequence,"192.0.2.10","admin",5,60,"Dec 18 10:01:00"
+suspicious_sequence,"192.0.2.10","admin",5,70,"Dec 18 10:01:10"
+suspicious_sequence,"192.0.2.10","admin",5,300,"Dec 18 10:05:00"
+suspicious_sequence,"203.0.113.5","backup",5,60,"Jan  1 00:00:10"

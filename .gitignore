@@ -1,0 +1,10 @@
+# Local logs and generated reports can contain sensitive data.
+*.log
+!/examples/ssh.log
+!/examples/web.log
+/output/
+/data/
+/reports/
+*.tmp.*
+__pycache__/
+.env

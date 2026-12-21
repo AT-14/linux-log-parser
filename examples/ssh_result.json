@@ -1,0 +1,74 @@
+{
+  "format": "ssh",
+  "total_failed_logins": 38,
+  "failures_by_ip": [
+    {
+      "ip": "2001:db8::42",
+      "failures": 5
+    },
+    {
+      "ip": "198.51.100.7",
+      "failures": 3
+    },
+    {
+      "ip": "192.0.2.20",
+      "failures": 5
+    },
+    {
+      "ip": "203.0.113.5",
+      "failures": 5
+    },
+    {
+      "ip": "192.0.2.10",
+      "failures": 10
+    },
+    {
+      "ip": "192.0.2.30",
+      "failures": 10
+    }
+  ],
+  "suspicious_sequences": [
+    {
+      "ip": "192.0.2.40",
+      "username": "ops",
+      "failures": 5,
+      "duration_seconds": 60
+    },
+    {
+      "ip": "2001:db8::42",
+      "username": "deploy_bot",
+      "failures": 5,
+      "duration_seconds": 60
+    },
+    {
+      "ip": "192.0.2.30",
+      "username": "late",
+      "failures": 5,
+      "duration_seconds": 40
+    },
+    {
+      "ip": "192.0.2.10",
+      "username": "admin",
+      "failures": 5,
+      "duration_seconds": 60
+    },
+    {
+      "ip": "192.0.2.10",
+      "username": "admin",
+      "failures": 5,
+      "duration_seconds": 70
+    },
+    {
+      "ip": "192.0.2.10",
+      "username": "admin",
+      "failures": 5,
+      "duration_seconds": 300
+    },
+    {
+      "ip": "203.0.113.5",
+      "username": "backup",
+      "failures": 5,
+      "duration_seconds": 60
+    }
+  ]
+}

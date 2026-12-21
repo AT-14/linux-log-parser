@@ -1,0 +1,39 @@
+{
+  "format": "web",
+  "total_requests": 22,
+  "unique_client_ips": 4,
+  "requests_by_url": [
+    {
+      "url": "/login",
+      "requests": 10
+    },
+    {
+      "url": "/item",
+      "requests": 4
+    },
+    {
+      "url": "/search?q=a",
+      "requests": 2
+    },
+    {
+      "url": "/index.html",
+      "requests": 2
+    },
+    {
+      "url": "/tags?a=1,2",
+      "requests": 1
+    },
+    {
+      "url": "/search?q=b",
+      "requests": 1
+    },
+    {
+      "url": "/missing",
+      "requests": 1
+    },
+    {
+      "url": "/",
+      "requests": 1
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+test_arguments (__main__.ParserTest.test_arguments) ... ok
+test_correlation_boundaries (__main__.ParserTest.test_correlation_boundaries) ... ok
+test_help (__main__.ParserTest.test_help) ... ok
+test_input_errors (__main__.ParserTest.test_input_errors) ... ok
+test_missing_final_newline (__main__.ParserTest.test_missing_final_newline) ... ok
+test_missing_tools (__main__.ParserTest.test_missing_tools) ... ok
+test_output_paths (__main__.ParserTest.test_output_paths) ... ok
+test_permissions (__main__.ParserTest.test_permissions) ... ok
+test_small_inputs (__main__.ParserTest.test_small_inputs) ... ok
+test_ssh_csv (__main__.ParserTest.test_ssh_csv) ... ok
+test_ssh_json (__main__.ParserTest.test_ssh_json) ... ok
+test_ssh_terminal (__main__.ParserTest.test_ssh_terminal) ... ok
+test_unsupported_and_mixed (__main__.ParserTest.test_unsupported_and_mixed) ... ok
+test_web_csv (__main__.ParserTest.test_web_csv) ... ok
+test_web_json (__main__.ParserTest.test_web_json) ... ok
+test_web_terminal (__main__.ParserTest.test_web_terminal) ... ok
+test_zero_failures (__main__.ParserTest.test_zero_failures) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 2.479s
+
+OK
