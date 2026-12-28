@@ -4,7 +4,7 @@ set -u
 check_dependencies() {
     local cmd
 
-    for cmd in mktemp rm date sort uniq wc tr dirname mv; do
+    for cmd in mktemp rm date sort uniq wc tr dirname mv awk grep; do
         if ! command -v "$cmd" >/dev/null 2>&1; then
             printf 'Error: Required dependency missing: %s\n' "$cmd" >&2
             exit 1
@@ -191,83 +191,43 @@ correlate_ssh_bursts() {
 
     local year="${LOG_YEAR:-$(date +%Y)}"
     local timezone="${LOG_TZ:-UTC}"
-    local previous_month=""
-    local current_month=""
-    local -A grouped_events=()
-
+    local events_file="$TMP_DIR/events.tsv"
+    local sorted_file="$TMP_DIR/events_sorted.tsv"
+    local previous_month="" current_month="" ts status user ip
+    # Extract once, then convert timestamps in one AWK process.
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" =~ $burst_pattern ]]; then
-            local ts="${BASH_REMATCH[1]}"
-            local status="${BASH_REMATCH[2]}"
-            local user="${BASH_REMATCH[5]}"
-            local ip="${BASH_REMATCH[6]}"
-
-            local epoch
-            current_month="${ts:0:3}"
-            if [[ "$previous_month" == "Dec" && "$current_month" == "Jan" ]]; then
-                ((++year))
-            fi
-            epoch=$(LC_ALL=C TZ="$timezone" date -d "$ts $year" +%s 2>/dev/null) || continue
-            previous_month="$current_month"
-
-            local key="${user}|${ip}"
-            # Store epoch, status, and original timestamp separated by '|'
-            grouped_events["$key"]+="${epoch}|${status}|${ts}"$'\n'
+            printf '%s\t%s\t%s\t%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[5]}" "${BASH_REMATCH[6]}"
         fi
-    done < "$log_file"
-
-    local -a summary_rows=()
-    local -a detail_blocks=()
-
-    for key in "${!grouped_events[@]}"; do
-        local -a events=()
-        mapfile -t events < <(printf '%s' "${grouped_events[$key]}" | sort -s -t'|' -k1,1n)
-
-        local -a failed_times=()
-        local -a failed_labels=()
-
-        for ev in "${events[@]}"; do
-            [[ -z "$ev" ]] && continue
-
-            local ev_time="${ev%%|*}"
-            local rest="${ev#*|}"
-            local ev_status="${rest%%|*}"
-            local ev_ts="${rest#*|}"
-
-            if [[ "$ev_status" == "Failed" ]]; then
-                failed_times+=("$ev_time")
-                failed_labels+=("$ev_ts")
-            elif [[ "$ev_status" == "Accepted" ]]; then
-                local window_start=$(( ev_time - window ))
-                local count=0
-                local first_fail_time=""
-                local first_fail_ts=""
-
-                for i in "${!failed_times[@]}"; do
-                    local ft="${failed_times[$i]}"
-                    if (( ft >= window_start && ft <= ev_time )); then
-                        if (( count == 0 )); then
-                            first_fail_time="$ft"
-                            first_fail_ts="${failed_labels[$i]}"
-                        fi
-                        ((++count))
-                    fi
-                done
-
-                if (( count >= threshold )); then
-                    local user="${key%%|*}"
-                    local ip="${key#*|}"
-                    local actual_duration=$(( ev_time - first_fail_time ))
-		    printf '%s\t%s\t%d\t%d\t%s\t%s\n' \
-    "$ip" "$user" "$count" "$actual_duration" \
-    "$first_fail_ts" "$ev_ts" >> "$SSH_SEQ_TSV"
-                    summary_rows+=("$(printf '%-18s %-12s %-11d %ds' "$ip" "$user" "$count" "$actual_duration")")
-                    detail_blocks+=("$(printf 'Source IP:        %s\nUsername:         %s\nFailed Attempts:  %d\nFirst Failure:    %s\nSuccessful Login: %s\nDuration:         %d seconds' \
-                        "$ip" "$user" "$count" "$first_fail_ts" "$ev_ts" "$actual_duration")")
-                fi
-            fi
-        done
-    done
+    done < <(LC_ALL=C grep -E -- "$burst_pattern" "$log_file") | LC_ALL=C TZ="$timezone" awk -F '\t' -v year="$year" '
+        BEGIN { OFS="\t"; split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for(i=1;i<=12;i++) month[m[i]]=i }
+        {
+            split($1,t,/[ :]+/); if (!(t[1] in month)) next
+            if (prev=="Dec" && t[1]=="Jan") year++
+            spec=sprintf("%04d %02d %02d %02d %02d %02d",year,month[t[1]],t[2],t[3],t[4],t[5])
+            epoch=mktime(spec " -1")
+            if (epoch==-1 || strftime("%Y %m %d %H %M %S",epoch)!=spec) next
+            prev=t[1]; print $3,$4,epoch,$2,$1
+        }' > "$events_file" || return 1
+    LC_ALL=C sort -s -t $'\t' -k1,1 -k2,2 -k3,3n "$events_file" > "$sorted_file" || return 1
+    # Each failure enters and leaves the active window at most once.
+    awk -F '\t' -v threshold="$threshold" -v window="$window" '
+        BEGIN { OFS="\t"; head=1; tail=0 }
+        {
+            if ($1!=user || $2!=ip) {
+                for (i in times) delete times[i]; for (i in labels) delete labels[i]
+                head=1; tail=0; user=$1; ip=$2
+            }
+            while (head<=tail && times[head] < $3-window) { delete times[head]; delete labels[head]; head++ }
+            if ($4=="Failed") { times[++tail]=$3; labels[tail]=$5 }
+            else if (tail-head+1>=threshold) print ip,user,tail-head+1,$3-times[head],labels[head],$5
+        }' "$sorted_file" > "$SSH_SEQ_TSV" || return 1
+    local -a summary_rows=() detail_blocks=()
+    local count duration first_fail_ts ev_ts
+    while IFS=$'\t' read -r ip user count duration first_fail_ts ev_ts; do
+        summary_rows+=("$(printf '%-18s %-12s %-11d %ds' "$ip" "$user" "$count" "$duration")")
+        detail_blocks+=("$(printf 'Source IP:        %s\nUsername:         %s\nFailed Attempts:  %d\nFirst Failure:    %s\nSuccessful Login: %s\nDuration:         %d seconds' "$ip" "$user" "$count" "$first_fail_ts" "$ev_ts" "$duration")")
+    done < "$SSH_SEQ_TSV"
 
     printf '=== Suspicious SSH Authentication Sequences ===\n\n'
     printf 'Detection Criteria:\n'
@@ -297,15 +257,8 @@ fi
 
 ssh_pattern='^[A-Z][a-z]{2} [ 0-9][0-9] [0-9]{2}:[0-9]{2}:[0-9]{2} [^ ]+ sshd\[[0-9]+\]: (Accepted|Failed|Invalid user|Disconnected from authenticating user|Connection closed)'
 web_pattern='^[0-9a-fA-F:.]+ [^ ]+ [^ ]+ \[[0-9]{2}/[A-Z][a-z]{2}/[0-9]{4}:[0-9]{2}:[0-9]{2}:[0-9]{2} [+-][0-9]{4}\] "(GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH) [^"]+ HTTP/[0-9.]+" [0-9]{3} ([0-9]+|-)'
-ssh_counter=0
-web_counter=0
-while IFS= read -r line || [[ -n "$line" ]]; do
-	if [[ "$line" =~ $ssh_pattern ]]; then
-		((++ssh_counter))
-	elif [[ "$line" =~ $web_pattern ]]; then
-		((++web_counter))
-	fi
-done < "$in_file"
+ssh_counter=$(LC_ALL=C grep -Ec -- "$ssh_pattern" "$in_file")
+web_counter=$(LC_ALL=C grep -Ec -- "$web_pattern" "$in_file")
 
 min_threshold=1
 if (( $web_counter >=$min_threshold && $ssh_counter >=$min_threshold )); then
@@ -342,7 +295,7 @@ if [[ "$category" == "ssh" ]]; then
 		ip+=("${BASH_REMATCH[3]}")
 		((++total_failed))
         fi
-done < "$in_file"
+done < <(LC_ALL=C grep -E -- "$failed_pattern" "$in_file")
 declare -A ip_count
 
 for addr in "${ip[@]}"; do
@@ -352,10 +305,12 @@ printf "\n"
 echo "=== SSH Failed Login Analysis ==="
 echo "Total Failed Logins: ${total_failed}"
 printf "\n"
-printf "%-18s %s\n" "Source IP" "Username"
-for ((i=0;i<${#user[@]};i++)); do
-	printf "%-18s %s\n" "${ip[$i]}" "${user[$i]}"
-done
+if [[ "${LOG_VERBOSE:-1}" != 0 && -z "$EXPORT_FORMAT" ]]; then
+    printf "%-18s %s\n" "Source IP" "Username"
+    for ((i=0;i<${#user[@]};i++)); do
+        printf "%-18s %s\n" "${ip[$i]}" "${user[$i]}"
+    done
+fi
 
 
 echo "=== Failed SSH Attempts by IP ==="
@@ -364,7 +319,7 @@ printf "%-18s %s\n" "Source IP" "Failures"
 for u_ip in "${!ip_count[@]}"; do
         printf "%-18s %s\n" "$u_ip" "${ip_count[$u_ip]}"
 done | sort -k2 -nr
-correlate_ssh_bursts "$in_file"
+correlate_ssh_bursts "$in_file" || exit 1
 
 declare -i event_counter=0
 declare -a web_ips=()
@@ -585,7 +540,7 @@ write_export() (
 )
 
 if [[ -n "$EXPORT_FORMAT" ]]; then
-    write_export "$EXPORT_OUTPUT"
+    write_export "$EXPORT_OUTPUT" >&3
     export_status=$?
 
     if (( export_status != 0 )); then
